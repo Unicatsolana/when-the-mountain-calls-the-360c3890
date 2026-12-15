@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the Mountain Calls — an ASCII roguelike</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #0a0e16; color: #dbe7f5;
+    font-family: "DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace; }
+  body { display: flex; justify-content: center; padding: 7px 10px; }
+  #wrap { width: 1260px; max-width: 100%; }
+  header { display: flex; align-items: center; gap: 16px; padding: 0 4px 7px; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: 1px; color: #f2e7c9; font-weight: 700; white-space: nowrap; }
+  h1 .peak { color: #8fd3ff; }
+  #tagline { font-size: 14px; color: #93a7c4; }
+  #phase { margin-left: auto; font-size: 14.5px; font-weight: 700; color: #ffd97a; white-space: nowrap;
+    border: 1px solid #6b5a2a; border-radius: 6px; padding: 4px 12px; background: #1c1808; }
+  #phase.return { color: #ffb37a; border-color: #7a4a22; background: #201106; }
+  #main { display: flex; gap: 10px; align-items: stretch; }
+  #mapbox { position: relative; flex: 0 0 auto; border: 2px solid #2b3d5c; border-radius: 8px;
+    background: #0d1420; overflow: hidden; }
+  canvas { display: block; }
+  #banner { position: absolute; left: 50%; top: 14px; transform: translateX(-50%);
+    background: rgba(24,10,4,.92); border: 2px solid #e08a3c; color: #ffd9ae; border-radius: 8px;
+    padding: 7px 16px; font-size: 16.5px; font-weight: 700; letter-spacing: .5px; display: none;
+    white-space: nowrap; z-index: 3; max-width: 96%; }
+  #side { flex: 1 1 auto; min-width: 252px; display: flex; flex-direction: column; gap: 8px; }
+  .panel { border: 1px solid #2b3d5c; border-radius: 8px; background: #101826; padding: 7px 11px; }
+  .panel h2 { margin: 0 0 4px; font-size: 12.5px; letter-spacing: 2px; color: #7fa6d9; font-weight: 700; }
+  #region-line { font-size: 16.5px; font-weight: 700; color: #f2e7c9; line-height: 1.2; white-space: nowrap; }
+  #seed-line { font-size: 12.5px; color: #93a7c4; margin-top: 2px; }
+  #minimap { font-size: 13px; line-height: 1.12; letter-spacing: 1px; white-space: pre; flex: 0 0 auto; }
+  .bar { height: 14px; border: 1px solid #3a4f73; border-radius: 4px; background: #0a0f18;
+    overflow: hidden; position: relative; margin: 2px 0 5px; }
+  .bar > div { height: 100%; transition: width .15s; }
+  .bar span { position: absolute; inset: 0; text-align: center; font-size: 12px; line-height: 15px;
+    color: #fff; text-shadow: 0 1px 2px #000; font-weight: 700; }
+  #hp-fill { background: linear-gradient(90deg,#b8322e,#e0564b); }
+  #st-fill { background: linear-gradient(90deg,#2e7d4f,#4cb877); }
+  .stats { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13.5px; }
+  .stats b { color: #ffd97a; }
+  #quest-text { font-size: 14.5px; line-height: 1.35; color: #f5ecd2; }
+  #clue-text { font-size: 13.5px; line-height: 1.35; color: #a8d8ff; margin-top: 5px; }
+  #clue-text::before { content: "True clue: "; color: #7fa6d9; font-weight: 700; }
+  #gear-list { list-style: none; margin: 0; padding: 0; font-size: 14px; line-height: 1.42; }
+  #gear-list .have { color: #b9f0c9; }
+  #gear-list .lack { color: #5d6f8c; }
+  #gear-list .why { color: #93a7c4; font-size: 13px; }
+  #choice-line { border: 1px solid #8a6a2a; border-radius: 8px; background: #1a1508;
+    margin-top: 10px; padding: 8px 14px; font-size: 16.5px; line-height: 1.4; color: #ffe9bb; }
+  #choice-line b { color: #ffd97a; letter-spacing: 1px; }
+  #log { margin-top: 8px; border: 1px solid #2b3d5c; border-radius: 8px; background: #0d1320;
+    padding: 6px 14px; min-height: 54px; font-size: 15px; line-height: 1.4; }
+  #log .old { color: #7186a6; }
+  #log .bad { color: #ff9d8a; }
+  #log .good { color: #a5e8b8; }
+  #log .warn { color: #ffd97a; }
+  footer { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center;
+    padding: 7px 4px 1px; font-size: 13.5px; color: #93a7c4; }
+  footer b { color: #dbe7f5; }
+  .btns { margin-left: auto; display: flex; gap: 6px; }
+  button { font: inherit; font-size: 14px; background: #16223a; color: #dbe7f5;
+    border: 1px solid #35507c; border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+  button:hover { background: #1f3157; }
+  .overlay { position: fixed; inset: 0; background: rgba(4,7,12,.78); display: none;
+    align-items: center; justify-content: center; z-index: 10; }
+  .overlay .card { width: 680px; max-width: 94vw; max-height: 92vh; overflow: auto;
+    background: #101826; border: 2px solid #35507c; border-radius: 12px; padding: 26px 34px; }
+  .overlay h2 { margin: 0 0 4px; font-size: 30px; color: #f2e7c9; }
+  .overlay .sub { color: #93a7c4; font-size: 15px; margin-bottom: 14px; }
+  .overlay p, .overlay li { font-size: 16px; line-height: 1.55; }
+  .overlay table { border-collapse: collapse; font-size: 15.5px; margin: 8px 0; }
+  .overlay td { padding: 3px 18px 3px 0; vertical-align: top; }
+  .overlay td:first-child { color: #ffd97a; font-weight: 700; white-space: nowrap; }
+  #end-stats { font-size: 17px; line-height: 1.7; }
+  #end-stats b { color: #ffd97a; }
+  .legend-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 26px; font-size: 15px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1><span class="peak">▲</span> WHEN THE MOUNTAIN CALLS</h1>
+    <div id="tagline">Nine regions up Hollowpeak — the way down is not the way up.</div>
+    <div id="phase">THE CLIMB</div>
+  </header>
+  <div id="main">
+    <div id="mapbox">
+      <canvas id="map" width="920" height="456" aria-label="ASCII map of the mountain pass"></canvas>
+      <div id="banner"></div>
+    </div>
+    <div id="side">
+      <div class="panel">
+        <div id="region-line">Region 1 of 9</div>
+        <div id="seed-line">Seed —</div>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end">
+          <div id="minimap"></div>
+          <div style="font-size:12px;color:#93a7c4">★ quest<br>⌂ home<br>[n] you</div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>ADVENTURER @</h2>
+        <div class="bar"><div id="hp-fill"></div><span id="hp-text"></span></div>
+        <div class="bar"><div id="st-fill"></div><span id="st-text"></span></div>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div class="panel">
+        <h2>THE QUEST</h2>
+        <div id="quest-text"></div>
+        <div id="clue-text"></div>
+      </div>
+      <div class="panel">
+        <h2>GEAR — OPENS THE WAY</h2>
+        <ul id="gear-list"></ul>
+      </div>
+    </div>
+  </div>
+  <div id="choice-line"><b>YOUR MOVE —</b> <span id="choice-text"></span></div>
+  <div id="log" aria-live="polite"></div>
+  <footer>
+    <span><b>Move / bump-attack</b> arrows · WASD · HJKL · click a tile</span>
+    <span><b>B</b> brace</span><span><b>T</b> throw stone</span><span><b>Q</b> potion</span>
+    <span><b>.</b> wait</span><span><b>H</b> help</span><span><b>R</b> new run</span>
+    <span class="btns">
+      <button id="btn-brace" type="button">Brace (B)</button>
+      <button id="btn-throw" type="button">Throw (T)</button>
+      <button id="btn-potion" type="button">Potion (Q)</button>
+      <button id="btn-help" type="button">Help (H)</button>
+    </span>
+  </footer>
+  <footer style="padding-top:0">
+    <span>Original ASCII art and code, drawn for this game — no asset packs, nothing borrowed. Death is permanent; the seed decides the quest.</span>
+  </footer>
+</div>
+
+<div class="overlay" id="help">
+  <div class="card">
+    <h2>How to climb</h2>
+    <div class="sub">One @, nine connected regions, one quest the seed chose. Finish it at the summit — then walk back down a pass the storm has rearranged. Death ends the run.</div>
+    <table>
+      <tr><td>Arrows / WASD / HJKL</td><td>Move one tile per turn. Walk into a beast to strike it. Click a neighbouring tile to step or strike; click a beast in range to throw.</td></tr>
+      <tr><td>B — Brace</td><td>Plant your feet: the next blow against you is halved, and a charging goat breaks on you. Costs stamina.</td></tr>
+      <tr><td>T — Throw stone</td><td>Hurl a stone at the nearest beast in sight. A hit interrupts a wound-up strike. Stones are found on scree.</td></tr>
+      <tr><td>Q — Potion</td><td>Drink a trail tonic, mend 10 HP. Takes your turn.</td></tr>
+      <tr><td>. / Space — Wait</td><td>Let a turn pass, recover stamina. Sometimes the bravest move on the mountain.</td></tr>
+      <tr><td>R — New run</td><td>Abandon this seed and climb a fresh pass.</td></tr>
+    </table>
+    <p><b>Read the beasts.</b> A red <b>!</b> and a shaded tile mean a strike is wound up and lands next turn — step off the shaded ground, brace, or interrupt it with a stone. Goats charge in straight lines, wolves lunge, stone imps throw from cover. Pines <b>♣</b> blunt thrown stones; scree <b>,</b> is loud and slows your stamina.</p>
+    <p><b>Gear gates the pass.</b> Ice slopes <b>^</b> need crampons, meltwater <b>~</b> needs a rope, the lightless cave needs a lantern, cracked ice <b>X</b> needs the ice axe. The true clue always points the right way — trust it over your map.</p>
+    <div class="legend-grid">
+      <span><b style="color:#ffe27a">@</b> you</span><span><b style="color:#ff8a7a">w g i B</b> wolf · goat · imp · beast</span>
+      <span><b style="color:#9db8d9">#</b> rock</span><span><b style="color:#7dd87d">♣</b> pine cover</span>
+      <span><b style="color:#a8d8ff">^ ~</b> ice slope · meltwater</span><span><b style="color:#ffd97a">† Ω</b> shrine · relic</span>
+      <span><b style="color:#ffb37a">%</b> fresh rockfall</span><span><b style="color:#c9a8ff">»</b> pass to next region</span>
+    </div>
+    <p style="margin-top:16px"><button id="btn-close-help" type="button">Back to the climb (H)</button></p>
+  </div>
+</div>
+
+<div class="overlay" id="end">
+  <div class="card">
+    <h2 id="end-title"></h2>
+    <div class="sub" id="end-sub"></div>
+    <div id="end-stats"></div>
+    <p style="margin-top:18px"><button id="btn-again" type="button">Climb again — new seed (R)</button>
+    <button id="btn-same" type="button">Retry this seed</button></p>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
